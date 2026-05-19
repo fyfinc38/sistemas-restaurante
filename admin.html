@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Administración - Sistema de Ventas</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container { max-width: 1000px; margin: 0 auto; }
+        .header { text-align: center; margin-bottom: 20px; }
+        .logo { font-size: 3em; }
+        .titulo { font-size: 1.8em; color: #d35400; }
+        .card {
+            background: white;
+            border-radius: 20px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+        }
+        input, button, select {
+            width: 100%;
+            padding: 12px;
+            margin: 8px 0;
+            border-radius: 10px;
+            border: 1px solid #ddd;
+            font-size: 1em;
+        }
+        button {
+            background: #e67e22;
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        button:hover { background: #d35400; }
+        .btn-peligro { background: #e74c3c; }
+        .btn-peligro:hover { background: #c0392b; }
+        .row { display: flex; gap: 10px; }
+        .row > div { flex: 1; }
+        .login-card {
+            background: white;
+            border-radius: 30px;
+            padding: 30px;
+            text-align: center;
+            max-width: 400px;
+            margin: 100px auto;
+        }
+        .error { color: #e74c3c; margin-top: 10px; }
+        .venta-item {
+            background: #f8f9fa;
+            padding: 10px;
+            margin: 5px 0;
+            border-radius: 8px;
+            border-left: 3px solid #e67e22;
+        }
+        .producto-item {
+            background: #f8f9fa;
+            padding: 10px;
+            margin: 5px 0;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .btn-volver { background: #95a5a6; margin-top: 10px; }
+    </style>
+</head>
+<body>
+    <div id="login-container">
+        <div class="login-card">
+            <div class="logo">🔐🍽️</div>
+            <h2>Sistema de Ventas</h2>
+            <p>Panel de Administración</p>
+            <input type="text" id="login-user" placeholder="Usuario">
+            <input type="password" id="login-pass" placeholder="Contraseña">
+            <button onclick="verificarLogin()">Ingresar</button>
+            <div id="login-error" class="error"></div>
+            <p style="margin-top:15px; font-size:12px;">Usuario: admin | Contraseña: admin123</p>
+        </div>
+    </div>
+
+    <div id="admin-panel" style="display:none;">
+        <div class="container">
+            <div class="header">
+                <div class="logo" id="logo">🍽️</div>
+                <div class="titulo" id="nombre-admin">Mi Restaurante</div>
+                <button onclick="cerrarSesion()" style="background:#e74c3c; margin-top:10px;">🚪 Cerrar Sesión</button>
+            </div>
+
+            <div class="card">
+                <h2>🏪 Configuración del Restaurante</h2>
+                <div class="row">
+                    <div><input type="text" id="nombre-restaurante" placeholder="Nombre del restaurante"></div>
+                    <div><input type="text" id="logo-restaurante" placeholder="Logo (ej: 🍽️, 🍖, 🔥)"></div>
+                </div>
+                <button onclick="guardarConfiguracion()">💾 Guardar Configuración</button>
+            </div>
+
+            <div class="card">
+                <h2>📊 Estadísticas</h2>
+                <div id="stats">Cargando...</div>
+            </div>
+
+            <div class="card">
+                <h2>📋 Gestión del Menú</h2>
+                <div class="row">
+                    <div><input type="text" id="nuevo-producto" placeholder="Nuevo producto"></div>
+                    <div><input type="number" id="nuevo-precio" placeholder="Precio"></div>
+                    <div><select id="nueva-categoria"><option>Carnes</option><option>Acompañamientos</option><option>Bebidas</option></select></div>
+                </div>
+                <button onclick="agregarProducto()">➕ Agregar Producto</button>
+                <div id="lista-productos">Cargando...</div>
+            </div>
+
+            <div class="card">
+                <h2>📋 Últimas Ventas</h2>
+                <div id="ultimas-ventas">Cargando...</div>
+            </div>
+
+            <div class="card">
+                <h2>🗑️ Acciones</h2>
+                <button class="btn-peligro" onclick="limpiarHistorial()">🗑️ Limpiar Todas las Ventas</button>
+            </div>
+
+            <button class="btn-volver" onclick="location.href='index.html'">🏠 Volver al Inicio</button>
+        </div>
+    </div>
+
+    <script>
+        async function verificarLogin() {
+            const usuario = document.getElementById('login-user').value;
+            const password = document.getElementById('login-pass').value;
+            const res = await fetch('/api/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ usuario, password })
+            });
+            const data = await res.json();
+            if(data.success) {
+                document.getElementById('login-container').style.display = 'none';
+                document.getElementById('admin-panel').style.display = 'block';
+                cargarTodo();
+            } else {
+                document.getElementById('login-error').innerText = '❌ Credenciales incorrectas';
+            }
+        }
+        
+        async function cerrarSesion() {
+            location.reload();
+        }
+        
+        async function cargarConfiguracion() {
+            const res = await fetch('/api/get_config');
+            const config = await res.json();
+            document.getElementById('nombre-restaurante').value = config.nombre || 'Mi Restaurante';
+            document.getElementById('logo-restaurante').value = config.logo || '🍽️';
+            document.getElementById('nombre-admin').innerText = config.nombre || 'Mi Restaurante';
+            document.getElementById('logo').innerHTML = config.logo || '🍽️';
+        }
+        
+        async function guardarConfiguracion() {
+            const nombre = document.getElementById('nombre-restaurante').value;
+            const logo = document.getElementById('logo-restaurante').value;
+            await fetch('/api/save_config', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ nombre, logo })
+            });
+            alert("✅ Configuración guardada");
+            cargarConfiguracion();
+        }
+        
+        async function cargarEstadisticas() {
+            const res = await fetch('/api/get_stats');
+            const stats = await res.json();
+            document.getElementById('stats').innerHTML = `
+                <p>📊 Total de ventas: <strong>${stats.ventas || 0}</strong></p>
+                <p>💰 Ingresos totales: <strong>$${(stats.ingresos || 0).toLocaleString()}</strong></p>
+                <p>💝 Total propinas: <strong>$${(stats.propinas || 0).toLocaleString()}</strong></p>
+            `;
+        }
+        
+        async function cargarProductos() {
+            const res = await fetch('/api/get_menu');
+            const productos = await res.json();
+            const container = document.getElementById('lista-productos');
+            container.innerHTML = '';
+            productos.forEach(p => {
+                const div = document.createElement('div');
+                div.className = 'producto-item';
+                div.innerHTML = `
+                    <div><strong>${p.nombre}</strong> - $${p.precio} - ${p.categoria}</div>
+                    <div><button onclick="eliminarProducto(${p.id})" style="background:#e74c3c; padding:5px 10px;">❌</button></div>
+                `;
+                container.appendChild(div);
+            });
+        }
+        
+        async function agregarProducto() {
+            const nombre = document.getElementById('nuevo-producto').value;
+            const precio = parseInt(document.getElementById('nuevo-precio').value);
+            const categoria = document.getElementById('nueva-categoria').value;
+            if(!nombre || !precio) { alert("Complete los campos"); return; }
+            await fetch('/api/add_producto', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ nombre, precio, categoria })
+            });
+            document.getElementById('nuevo-producto').value = '';
+            document.getElementById('nuevo-precio').value = '';
+            cargarProductos();
+        }
+        
+        async function eliminarProducto(id) {
+            if(confirm("¿Eliminar este producto?")) {
+                await fetch(`/api/delete_producto/${id}`, { method: 'DELETE' });
+                cargarProductos();
+            }
+        }
+        
+        async function cargarUltimasVentas() {
+            const res = await fetch('/api/get_ventas');
+            const ventas = await res.json();
+            const container = document.getElementById('ultimas-ventas');
+            container.innerHTML = '';
+            if(ventas.length === 0) {
+                container.innerHTML = '<p>No hay ventas registradas</p>';
+            } else {
+                ventas.slice(0, 10).forEach(v => {
+                    const div = document.createElement('div');
+                    div.className = 'venta-item';
+                    div.innerHTML = `<strong>👤 ${v.cliente}</strong> - 🍽️ ${v.producto}<br>💰 $${v.monto.toLocaleString()} - 📅 ${v.fecha}`;
+                    container.appendChild(div);
+                });
+            }
+        }
+        
+        async function limpiarHistorial() {
+            if(confirm("⚠️ ¿Eliminar TODAS las ventas?")) {
+                await fetch('/api/clear_ventas', { method: 'DELETE' });
+                alert("✅ Historial eliminado");
+                cargarEstadisticas();
+                cargarUltimasVentas();
+            }
+        }
+        
+        async function cargarTodo() {
+            await cargarConfiguracion();
+            await cargarEstadisticas();
+            await cargarProductos();
+            await cargarUltimasVentas();
+        }
+    </script>
+</body>
+</html>

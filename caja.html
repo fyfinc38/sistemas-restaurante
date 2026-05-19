@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Caja - Sistema de Ventas</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container { max-width: 1400px; margin: 0 auto; }
+        .header { text-align: center; margin-bottom: 20px; }
+        .logo { font-size: 3em; }
+        .titulo { font-size: 1.8em; color: #d35400; }
+        .main-grid { display: flex; gap: 20px; flex-wrap: wrap; }
+        .menu-section { flex: 1.2; min-width: 300px; background: white; border-radius: 20px; padding: 20px; box-shadow: 0 10px 40px rgba(0,0,0,0.2); }
+        .pedido-section { flex: 1; min-width: 320px; background: white; border-radius: 20px; padding: 20px; box-shadow: 0 10px 40px rgba(0,0,0,0.2); }
+        .buscar-input { width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid #ddd; border-radius: 8px; }
+        .categoria-filtro { display: flex; gap: 8px; margin-bottom: 15px; flex-wrap: wrap; }
+        .cat-btn { background: #ecf0f1; border: none; padding: 6px 12px; border-radius: 20px; cursor: pointer; }
+        .cat-btn.activo { background: #e67e22; color: white; }
+        .menu-item { background: #f8f9fa; border-radius: 12px; padding: 12px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+        .menu-item:hover { background: #ffe0b3; transform: scale(1.02); }
+        .item-nombre { font-weight: bold; }
+        .item-precio { color: #e67e22; font-weight: bold; }
+        .btn-agregar { background: #e67e22; color: white; border: none; padding: 8px 20px; border-radius: 25px; cursor: pointer; }
+        .info-cliente { background: #ecf0f1; border-radius: 12px; padding: 15px; margin-bottom: 20px; }
+        .info-cliente input, .info-cliente select { width: 100%; padding: 8px; margin-top: 5px; border: 1px solid #ddd; border-radius: 8px; }
+        .row { display: flex; gap: 10px; }
+        .row > div { flex: 1; }
+        .pedido-item { background: #f8f9fa; border-radius: 10px; padding: 10px; margin-bottom: 8px; }
+        .pedido-header { display: flex; justify-content: space-between; align-items: center; }
+        .btn-eliminar { background: #e74c3c; color: white; border: none; padding: 5px 10px; border-radius: 15px; cursor: pointer; }
+        .total-pedido { background: #2c3e50; color: white; padding: 15px; border-radius: 12px; margin-top: 20px; text-align: center; }
+        .total-pedido span { color: #f39c12; font-size: 1.8em; font-weight: bold; }
+        .acciones { display: flex; gap: 10px; margin-top: 20px; }
+        .btn-cobrar { flex: 1; background: #27ae60; color: white; border: none; padding: 12px; border-radius: 10px; cursor: pointer; }
+        .btn-limpiar { flex: 1; background: #95a5a6; color: white; border: none; padding: 12px; border-radius: 10px; cursor: pointer; }
+        .vacio { text-align: center; color: #999; padding: 30px; }
+        .btn-volver { background: #95a5a6; color: white; border: none; padding: 12px; border-radius: 10px; cursor: pointer; width: 100%; margin-top: 20px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="logo" id="logo">🍽️</div>
+            <div class="titulo" id="nombre-restaurante">Mi Restaurante</div>
+        </div>
+
+        <div class="main-grid">
+            <div class="menu-section">
+                <input type="text" id="buscador" class="buscar-input" placeholder="🔍 Buscar producto...">
+                <div class="categoria-filtro" id="categoria-filtro"></div>
+                <div id="menu-container">Cargando menú...</div>
+            </div>
+
+            <div class="pedido-section">
+                <div class="info-cliente">
+                    <div class="row">
+                        <div><label>👤 Cliente:</label><input type="text" id="cliente" placeholder="Nombre"></div>
+                        <div><label>🪑 Mesa:</label>
+                            <select id="mesa">
+                                <option>Mesa 1</option><option>Mesa 2</option><option>Mesa 3</option>
+                                <option>📦 Para Llevar</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div><label>💳 Método:</label>
+                            <select id="metodoPago">
+                                <option>Efectivo</option><option>Tarjeta</option>
+                                <option>Nequi</option><option>Transferencia</option>
+                            </select>
+                        </div>
+                        <div><label>💵 Propina:</label><input type="number" id="propina" value="0"></div>
+                    </div>
+                </div>
+                <div id="pedido-lista"></div>
+                <div class="total-pedido">TOTAL: <span id="total-pedido">$0</span></div>
+                <div class="acciones">
+                    <button class="btn-cobrar" onclick="cobrarPedido()">✅ COBRAR</button>
+                    <button class="btn-limpiar" onclick="limpiarPedido()">🗑️ LIMPIAR</button>
+                </div>
+            </div>
+        </div>
+        <button class="btn-volver" onclick="location.href='index.html'">🏠 Volver al Inicio</button>
+    </div>
+
+    <script>
+        let menu = [];
+        let pedido = [];
+        let filtroCategoria = "Todos";
+        let textoBusqueda = "";
+        
+        async function cargarConfig() {
+            const res = await fetch('/api/get_config');
+            const config = await res.json();
+            if(config.nombre) document.getElementById('nombre-restaurante').innerText = config.nombre;
+            if(config.logo) document.getElementById('logo').innerHTML = config.logo;
+        }
+        
+        async function cargarMenu() {
+            const res = await fetch('/api/get_menu');
+            menu = await res.json();
+            aplicarFiltros();
+            initFiltros();
+        }
+        
+        function aplicarFiltros() {
+            let filtrados = menu;
+            if(filtroCategoria !== "Todos") filtrados = filtrados.filter(p => p.categoria === filtroCategoria);
+            if(textoBusqueda) filtrados = filtrados.filter(p => p.nombre.toLowerCase().includes(textoBusqueda.toLowerCase()));
+            mostrarMenu(filtrados);
+        }
+        
+        function mostrarMenu(productos) {
+            const contenedor = document.getElementById('menu-container');
+            if(!productos.length) {
+                contenedor.innerHTML = '<div class="vacio">No hay productos</div>';
+                return;
+            }
+            contenedor.innerHTML = '';
+            productos.forEach(item => {
+                const div = document.createElement('div');
+                div.className = 'menu-item';
+                div.innerHTML = `
+                    <div><div class="item-nombre">${item.nombre}</div></div>
+                    <div><span class="item-precio">$${item.precio.toLocaleString()}</span>
+                    <button class="btn-agregar" onclick="agregarAlPedido(${item.id})">➕</button></div>
+                `;
+                contenedor.appendChild(div);
+            });
+        }
+        
+        function agregarAlPedido(id) {
+            const producto = menu.find(item => item.id === id);
+            if(!producto) return;
+            const existente = pedido.find(item => item.id === id);
+            if(existente) existente.cantidad++;
+            else pedido.push({...producto, cantidad: 1});
+            mostrarPedido();
+        }
+        
+        function eliminarDelPedido(idx) {
+            pedido.splice(idx, 1);
+            mostrarPedido();
+        }
+        
+        function mostrarPedido() {
+            const contenedor = document.getElementById('pedido-lista');
+            if(!pedido.length) {
+                contenedor.innerHTML = '<div class="vacio">🛒 Pedido vacío</div>';
+                document.getElementById('total-pedido').innerText = '$0';
+                return;
+            }
+            contenedor.innerHTML = '';
+            let total = 0;
+            pedido.forEach((item, idx) => {
+                const subtotal = item.precio * item.cantidad;
+                total += subtotal;
+                const div = document.createElement('div');
+                div.className = 'pedido-item';
+                div.innerHTML = `
+                    <div class="pedido-header">
+                        <div><span class="item-nombre">${item.nombre} x${item.cantidad}</span></div>
+                        <div><span class="item-precio">$${subtotal.toLocaleString()}</span>
+                        <button class="btn-eliminar" onclick="eliminarDelPedido(${idx})">❌</button></div>
+                    </div>
+                `;
+                contenedor.appendChild(div);
+            });
+            document.getElementById('total-pedido').innerText = '$' + total.toLocaleString();
+        }
+        
+        function limpiarPedido() {
+            if(confirm("¿Limpiar todo el pedido?")) {
+                pedido = [];
+                mostrarPedido();
+            }
+        }
+        
+        async function cobrarPedido() {
+            if(!pedido.length) { alert("❌ No hay productos"); return; }
+            const cliente = document.getElementById('cliente').value || "Anónimo";
+            const mesa = document.getElementById('mesa').value;
+            const metodoPago = document.getElementById('metodoPago').value;
+            const propina = parseInt(document.getElementById('propina').value) || 0;
+            let subtotal = pedido.reduce((sum, i) => sum + (i.precio * i.cantidad), 0);
+            let total = subtotal + propina;
+            
+            let ticket = `🍽️ ${document.getElementById('nombre-restaurante').innerText} 🍽️\n`;
+            ticket += `${mesa} | Cliente: ${cliente}\n`;
+            ticket += `Fecha: ${new Date().toLocaleString()}\n`;
+            ticket += `Método: ${metodoPago}\n─────────────────\n`;
+            pedido.forEach(item => {
+                ticket += `${item.nombre} x${item.cantidad} = $${(item.precio * item.cantidad).toLocaleString()}\n`;
+            });
+            ticket += `─────────────────\nSubtotal: $${subtotal.toLocaleString()}\n`;
+            if(propina > 0) ticket += `Propina: $${propina.toLocaleString()}\n`;
+            ticket += `TOTAL: $${total.toLocaleString()}\n🔥 ¡Gracias! 🔥`;
+            alert(ticket);
+            
+            const venta = {
+                cliente, monto: subtotal, producto: pedido.map(i => i.nombre).join(", "),
+                mesa, metodo_pago: metodoPago, propina, items: pedido
+            };
+            await fetch('/api/add_venta', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(venta)
+            });
+            
+            pedido = [];
+            document.getElementById('cliente').value = '';
+            document.getElementById('propina').value = '0';
+            mostrarPedido();
+            alert("✅ Venta guardada");
+        }
+        
+        function initFiltros() {
+            const categorias = ["Todos", ...new Set(menu.map(p => p.categoria))];
+            const container = document.getElementById('categoria-filtro');
+            container.innerHTML = '';
+            categorias.forEach(cat => {
+                const btn = document.createElement('button');
+                btn.innerText = cat;
+                btn.className = `cat-btn ${filtroCategoria === cat ? 'activo' : ''}`;
+                btn.onclick = () => { filtroCategoria = cat; aplicarFiltros(); };
+                container.appendChild(btn);
+            });
+            document.getElementById('buscador').addEventListener('input', (e) => {
+                textoBusqueda = e.target.value;
+                aplicarFiltros();
+            });
+        }
+        
+        cargarConfig();
+        cargarMenu();
+    </script>
+</body>
+</html>
